@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Public Access vs Admin Access Preview</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card-bg: #1e293b;
+      --accent: #6366f1;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --correct: #22c55e;
+      --wrong: #ef4444;
+      --gold: #f59e0b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 20px; }
+
+    header { text-align: center; margin-bottom: 20px; }
+    header h1 { font-size: 1.8rem; }
+    header p { color: var(--muted); font-size: 0.95rem; }
+
+    .split-container {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 850px) {
+      .split-container { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--card-bg);
+      border-radius: 12px;
+      padding: 20px;
+      border: 2px solid rgba(255,255,255,0.1);
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .badge {
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      font-weight: bold;
+      text-transform: uppercase;
+    }
+
+    .badge-public { background: rgba(99, 102, 241, 0.2); color: #a5b4fc; }
+    .badge-admin { background: rgba(245, 158, 11, 0.2); color: var(--gold); }
+
+    /* Public Phone Simulation Frame */
+    .phone-wrapper {
+      background: #020617;
+      border-radius: 16px;
+      padding: 16px;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 14px;
+      border-radius: 8px;
+      margin-bottom: 10px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .card:hover { background: rgba(255, 255, 255, 0.1); }
+
+    /* Admin Table */
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+    th { color: var(--muted); text-transform: uppercase; font-size: 0.75rem; }
+
+    .status-badge { padding: 2px 6px; border-radius: 4px; font-size: 0.75rem; font-weight: bold; }
+    .status-correct { background: rgba(34, 197, 94, 0.2); color: #86efac; }
+    .status-wrong { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>2 Truths & 1 Lie — System Architecture Preview</h1>
+    <p>Simulating live interaction between Public Player Access and Admin Display</p>
+  </header>
+
+  <div class="split-container">
+    
+    <!-- LEFT SIDE: PUBLIC ACCESS (PLAYER MOBILE VIEW) -->
+    <div class="panel">
+      <div class="panel-header">
+        <h2>📱 Public Access</h2>
+        <span class="badge badge-public">Player Screen</span>
+      </div>
+
+      <div class="phone-wrapper">
+        <div style="display:flex; justify-size: space-between; justify-content: space-between; margin-bottom: 12px;">
+          <span>Player: <strong>Alex</strong></span>
+          <span style="color: var(--gold);">⏱️ <span id="p-timer">0.00</span>s</span>
+        </div>
+        <p style="margin-bottom: 12px; color: var(--muted); font-size: 0.9rem;">Level 1: Tap the statement you believe is a LIE</p>
+
+        <div id="player-options">
+          <div class="card" onclick="submitAnswer('Alex', 'Bananas are berries...', false)">Bananas are berries, but strawberries are not.</div>
+          <div class="card" onclick="submitAnswer('Alex', 'Humans share 50% DNA...', false)">Humans share 50% of their DNA with bananas.</div>
+          <div class="card" onclick="submitAnswer('Alex', 'Goldfish 3-sec memory...', true)">Goldfish have a memory span of only 3 seconds.</div>
+        </div>
+        <div id="player-feedback" style="margin-top: 10px; font-weight: bold; text-align: center;"></div>
+      </div>
+    </div>
+
+    <!-- RIGHT SIDE: ADMIN ACCESS (HOST DASHBOARD) -->
+    <div class="panel">
+      <div class="panel-header">
+        <h2>👑 Admin Access</h2>
+        <span class="badge badge-admin">Host Screen</span>
+      </div>
+
+      <div style="margin-bottom: 15px; font-size: 0.9rem; color: var(--muted);">
+        Game PIN: <strong style="color:var(--text);">4829</strong> | Live Connected Players: <strong style="color:var(--text);">1</strong>
+      </div>
+
+      <h3>Live Leaderboard (Incoming Responses)</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Rank</th>
+            <th>Player</th>
+            <th>Result</th>
+            <th>Time</th>
+          </tr>
+        </thead>
+        <tbody id="admin-table-body">
+          <tr><td colspan="4" style="color: var(--muted); text-align: center;">Waiting for player actions...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+
+  <script>
+    let startTime = Date.now();
+    let elapsed = 0;
+    let answered = false;
+
+    setInterval(() => {
+      if (!answered) {
+        elapsed = (Date.now() - startTime) / 1000;
+        document.getElementById("p-timer").textContent = elapsed.toFixed(2);
+      }
+    }, 10);
+
+    function submitAnswer(player, statementText, isLie) {
+      if (answered) return;
+      answered = true;
+
+      const feedback = document.getElementById("player-feedback");
+      if (isLie) {
+        feedback.textContent = `🎯 Correct! You spotted the lie in ${elapsed.toFixed(2)}s!`;
+        feedback.style.color = "var(--correct)";
+      } else {
+        feedback.textContent = `❌ Wrong! That was actually a TRUTH.`;
+        feedback.style.color = "var(--wrong)";
+      }
+
+      // Update Admin Table Live
+      const tbody = document.getElementById("admin-table-body");
+      tbody.innerHTML = `
+        <tr>
+          <td>#1 👑</td>
+          <td><strong>${player}</strong></td>
+          <td>
+            <span class="status-badge ${isLie ? 'status-correct' : 'status-wrong'}">
+              ${isLie ? 'Correct' : 'Wrong'}
+            </span>
+          </td>
+          <td><strong>${elapsed.toFixed(2)}s</strong></td>
+        </tr>
+      `;
+    }
+  </script>
+</body>
+</html>
