@@ -3,24 +3,26 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Public Access vs Admin Access Preview</title>
+  <title>2 Truths & 1 Lie — Live Multiplayer</title>
   <style>
     :root {
       --bg: #0f172a;
       --card-bg: #1e293b;
       --accent: #6366f1;
+      --accent-hover: #4f46e5;
       --text: #f8fafc;
       --muted: #94a3b8;
       --correct: #22c55e;
       --wrong: #ef4444;
       --gold: #f59e0b;
+      --secondary: #475569;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-    body { background: var(--bg); color: var(--text); padding: 20px; }
+    body { background: var(--bg); color: var(--text); padding: 20px; min-height: 100vh; }
 
     header { text-align: center; margin-bottom: 20px; }
-    header h1 { font-size: 1.8rem; }
+    header h1 { font-size: 2rem; margin-bottom: 6px; }
     header p { color: var(--muted); font-size: 0.95rem; }
 
     .split-container {
@@ -37,9 +39,10 @@
 
     .panel {
       background: var(--card-bg);
-      border-radius: 12px;
-      padding: 20px;
+      border-radius: 16px;
+      padding: 24px;
       border: 2px solid rgba(255,255,255,0.1);
+      box-shadow: 0 10px 25px rgba(0,0,0,0.3);
     }
 
     .panel-header {
@@ -60,16 +63,41 @@
     }
 
     .badge-public { background: rgba(99, 102, 241, 0.2); color: #a5b4fc; }
-    .badge-admin { background: rgba(245, 158, 11, 0.2); color: var(--gold); }
+    .badge-roster { background: rgba(245, 158, 11, 0.2); color: var(--gold); }
 
-    /* Public Phone Simulation Frame */
-    .phone-wrapper {
-      background: #020617;
-      border-radius: 16px;
-      padding: 16px;
-      border: 1px solid rgba(255,255,255,0.1);
+    /* Form Inputs & Buttons */
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 10px;
     }
 
+    input[type="text"] {
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(0, 0, 0, 0.2);
+      color: var(--text);
+      font-size: 1rem;
+    }
+
+    button {
+      background-color: var(--accent);
+      color: white;
+      border: none;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.2s;
+    }
+
+    button:hover { background-color: var(--accent-hover); }
+    button.btn-secondary { background-color: var(--secondary); }
+
+    /* Phone / Screen Cards */
     .card {
       background: rgba(255, 255, 255, 0.04);
       border: 1px solid rgba(255, 255, 255, 0.1);
@@ -77,122 +105,290 @@
       border-radius: 8px;
       margin-bottom: 10px;
       cursor: pointer;
-      transition: background 0.2s;
+      transition: all 0.2s;
     }
 
-    .card:hover { background: rgba(255, 255, 255, 0.1); }
+    .card:hover:not(.disabled) {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: var(--accent);
+    }
 
-    /* Admin Table */
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9rem; }
-    th, td { text-align: left; padding: 8px; border-bottom: 1px solid rgba(255,255,255,0.05); }
-    th { color: var(--muted); text-transform: uppercase; font-size: 0.75rem; }
+    .card.disabled { cursor: default; }
+    .card.correct { border-color: var(--correct); background: rgba(34, 197, 94, 0.15); color: #86efac; }
+    .card.wrong { border-color: var(--wrong); background: rgba(239, 68, 68, 0.15); color: #fca5a5; }
 
-    .status-badge { padding: 2px 6px; border-radius: 4px; font-size: 0.75rem; font-weight: bold; }
-    .status-correct { background: rgba(34, 197, 94, 0.2); color: #86efac; }
-    .status-wrong { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+    /* "Who's Here?" Roster Cards */
+    .roster-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+      gap: 12px;
+      margin-top: 15px;
+    }
+
+    .player-chip {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 10px;
+      border-radius: 10px;
+      text-align: center;
+      font-weight: bold;
+    }
+
+    .player-chip .status-indicator {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      margin-right: 6px;
+      background: var(--muted);
+    }
+
+    .player-chip.ready .status-indicator { background: var(--correct); }
+    .player-chip.answered .status-indicator { background: var(--gold); }
+
+    .pin-display {
+      font-size: 2rem;
+      font-family: monospace;
+      letter-spacing: 4px;
+      color: var(--gold);
+      background: rgba(0,0,0,0.3);
+      padding: 8px 16px;
+      border-radius: 8px;
+      display: inline-block;
+      margin: 10px 0;
+    }
   </style>
 </head>
 <body>
 
   <header>
-    <h1>2 Truths & 1 Lie — System Architecture Preview</h1>
-    <p>Simulating live interaction between Public Player Access and Admin Display</p>
+    <h1>2 Truths & 1 Lie — Live Multiplayer</h1>
+    <p>Join with players on phone or desktop and track real-time attendance in "Who's Here?"</p>
   </header>
 
   <div class="split-container">
     
-    <!-- LEFT SIDE: PUBLIC ACCESS (PLAYER MOBILE VIEW) -->
+    <!-- LEFT PANEL: PLAYER CONTROLLER -->
     <div class="panel">
       <div class="panel-header">
-        <h2>📱 Public Access</h2>
-        <span class="badge badge-public">Player Screen</span>
+        <h2>📱 Public Access (Player Screen)</h2>
+        <span class="badge badge-public">Player Mode</span>
       </div>
 
-      <div class="phone-wrapper">
-        <div style="display:flex; justify-size: space-between; justify-content: space-between; margin-bottom: 12px;">
-          <span>Player: <strong>Alex</strong></span>
-          <span style="color: var(--gold);">⏱️ <span id="p-timer">0.00</span>s</span>
+      <!-- JOIN LOBBY VIEW -->
+      <div id="join-view">
+        <p style="margin-bottom: 10px;">Join an active game session:</p>
+        <div class="form-group">
+          <input type="text" id="game-pin-input" placeholder="Enter Game PIN (e.g. 8492)" value="8492">
+          <input type="text" id="player-nickname" placeholder="Enter Nickname">
+          <button onclick="joinLobby()">Join Multiplayer Room</button>
         </div>
-        <p style="margin-bottom: 12px; color: var(--muted); font-size: 0.9rem;">Level 1: Tap the statement you believe is a LIE</p>
+      </div>
 
-        <div id="player-options">
-          <div class="card" onclick="submitAnswer('Alex', 'Bananas are berries...', false)">Bananas are berries, but strawberries are not.</div>
-          <div class="card" onclick="submitAnswer('Alex', 'Humans share 50% DNA...', false)">Humans share 50% of their DNA with bananas.</div>
-          <div class="card" onclick="submitAnswer('Alex', 'Goldfish 3-sec memory...', true)">Goldfish have a memory span of only 3 seconds.</div>
+      <!-- WAITING ROOM VIEW -->
+      <div id="waiting-view" style="display: none; text-align: center; padding: 20px 0;">
+        <h3 style="color: var(--gold);"> You're in!</h3>
+        <p style="color: var(--muted); margin-top: 8px;">Waiting for host to start Level 1...</p>
+      </div>
+
+      <!-- GAMEPLAY VIEW -->
+      <div id="play-view" style="display: none;">
+        <div style="display: flex; justify-content: space-between; margin-bottom: 12px; font-weight: bold;">
+          <span>Player: <strong id="active-player-name" style="color:var(--accent);"></strong></span>
+          <span style="color: var(--gold);">⏱️ <span id="timer">0.00</span>s</span>
         </div>
-        <div id="player-feedback" style="margin-top: 10px; font-weight: bold; text-align: center;"></div>
+        <p style="margin-bottom: 12px; color: var(--muted); font-size: 0.9rem;">Level 1: Tap the statement you believe is a LIE!</p>
+
+        <div id="statements-container">
+          <div class="card" onclick="submitAnswer(this, false)">Bananas are berries, but strawberries are not.</div>
+          <div class="card" onclick="submitAnswer(this, false)">Humans share 50% of their DNA with bananas.</div>
+          <div class="card" onclick="submitAnswer(this, false)">Goldfish have a memory span of only 3 seconds.</div>
+        </div>
+        <div id="feedback" style="margin-top: 12px; text-align: center; font-weight: bold;"></div>
       </div>
     </div>
 
-    <!-- RIGHT SIDE: ADMIN ACCESS (HOST DASHBOARD) -->
+    <!-- RIGHT PANEL: WHO'S HERE? (ROSTER) -->
     <div class="panel">
       <div class="panel-header">
-        <h2>👑 Admin Access</h2>
-        <span class="badge badge-admin">Host Screen</span>
+        <h2>👀 Who's Here?</h2>
+        <span class="badge badge-roster">Live Roster</span>
       </div>
 
-      <div style="margin-bottom: 15px; font-size: 0.9rem; color: var(--muted);">
-        Game PIN: <strong style="color:var(--text);">4829</strong> | Live Connected Players: <strong style="color:var(--text);">1</strong>
+      <div style="text-align: center; margin-bottom: 15px;">
+        <p style="color: var(--muted); font-size: 0.85rem; text-transform: uppercase;">Lobby Game PIN</p>
+        <div class="pin-display">8492</div>
+        <p style="color: var(--muted); font-size: 0.9rem;">Total Connected Players: <strong id="player-count">3</strong></p>
       </div>
 
-      <h3>Live Leaderboard (Incoming Responses)</h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Rank</th>
-            <th>Player</th>
-            <th>Result</th>
-            <th>Time</th>
-          </tr>
-        </thead>
-        <tbody id="admin-table-body">
-          <tr><td colspan="4" style="color: var(--muted); text-align: center;">Waiting for player actions...</td></tr>
-        </tbody>
-      </table>
+      <div class="actions" style="margin-bottom: 15px; text-align: center;">
+        <button onclick="startMultiplayerRound()" id="start-round-btn">🚀 Start Level 1 For Everyone</button>
+        <button class="btn-secondary" onclick="resetMultiplayerSession()" style="font-size: 0.85rem;">Reset Session</button>
+      </div>
+
+      <h4 style="margin-top: 15px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 12px;">Active Room Members</h4>
+      <div class="roster-grid" id="roster-grid">
+        <!-- Default sample connected players -->
+        <div class="player-chip ready" id="chip-Sarah"><span class="status-indicator"></span>Sarah</div>
+        <div class="player-chip ready" id="chip-Chris"><span class="status-indicator"></span>Chris</div>
+        <div class="player-chip ready" id="chip-Jordan"><span class="status-indicator"></span>Jordan</div>
+      </div>
     </div>
 
   </div>
 
   <script>
-    let startTime = Date.now();
+    const statements = [
+      { text: "Bananas are berries, but strawberries are not.", isLie: false },
+      { text: "Humans share 50% of their DNA with bananas.", isLie: false },
+      { text: "Goldfish have a memory span of only 3 seconds.", isLie: true }
+    ];
+
+    let joinedPlayer = "";
+    let connectedPlayers = [
+      { name: "Sarah", status: "ready", time: null, isCorrect: null },
+      { name: "Chris", status: "ready", time: null, isCorrect: null },
+      { name: "Jordan", status: "ready", time: null, isCorrect: null }
+    ];
+
+    let timerInterval;
+    let startTime;
     let elapsed = 0;
-    let answered = false;
+    let hasAnswered = false;
 
-    setInterval(() => {
-      if (!answered) {
-        elapsed = (Date.now() - startTime) / 1000;
-        document.getElementById("p-timer").textContent = elapsed.toFixed(2);
-      }
-    }, 10);
+    // DOM Elements
+    const joinView = document.getElementById("join-view");
+    const waitingView = document.getElementById("waiting-view");
+    const playView = document.getElementById("play-view");
+    const nickInput = document.getElementById("player-nickname");
+    const activePlayerName = document.getElementById("active-player-name");
+    const rosterGrid = document.getElementById("roster-grid");
+    const playerCountEl = document.getElementById("player-count");
+    const feedbackEl = document.getElementById("feedback");
+    const timerEl = document.getElementById("timer");
 
-    function submitAnswer(player, statementText, isLie) {
-      if (answered) return;
-      answered = true;
+    function updateRosterUI() {
+      rosterGrid.innerHTML = "";
+      connectedPlayers.forEach(p => {
+        const chip = document.createElement("div");
+        chip.className = `player-chip ${p.status}`;
+        
+        let subText = "";
+        if (p.status === "answered") {
+          subText = `<br><small style="font-size: 0.75rem; color:${p.isCorrect ? '#86efac' : '#fca5a5'};">${p.isCorrect ? '🎯 ' : '❌ '}${p.time}s</small>`;
+        }
 
-      const feedback = document.getElementById("player-feedback");
-      if (isLie) {
-        feedback.textContent = `🎯 Correct! You spotted the lie in ${elapsed.toFixed(2)}s!`;
-        feedback.style.color = "var(--correct)";
-      } else {
-        feedback.textContent = `❌ Wrong! That was actually a TRUTH.`;
-        feedback.style.color = "var(--wrong)";
-      }
-
-      // Update Admin Table Live
-      const tbody = document.getElementById("admin-table-body");
-      tbody.innerHTML = `
-        <tr>
-          <td>#1 👑</td>
-          <td><strong>${player}</strong></td>
-          <td>
-            <span class="status-badge ${isLie ? 'status-correct' : 'status-wrong'}">
-              ${isLie ? 'Correct' : 'Wrong'}
-            </span>
-          </td>
-          <td><strong>${elapsed.toFixed(2)}s</strong></td>
-        </tr>
-      `;
+        chip.innerHTML = `<span class="status-indicator"></span>${p.name}${subText}`;
+        rosterGrid.appendChild(chip);
+      });
+      playerCountEl.textContent = connectedPlayers.length;
     }
+
+    function joinLobby() {
+      const name = nickInput.value.trim();
+      if (!name) {
+        alert("Please enter a nickname to join!");
+        return;
+      }
+      joinedPlayer = name;
+
+      // Add to roster if not already there
+      if (!connectedPlayers.some(p => p.name.toLowerCase() === name.toLowerCase())) {
+        connectedPlayers.push({ name: joinedPlayer, status: "ready", time: null, isCorrect: null });
+      }
+
+      activePlayerName.textContent = joinedPlayer;
+      joinView.style.display = "none";
+      waitingView.style.display = "block";
+      
+      updateRosterUI();
+    }
+
+    function startMultiplayerRound() {
+      if (connectedPlayers.length === 0) {
+        alert("At least 1 player must join the room first!");
+        return;
+      }
+
+      waitingView.style.display = "none";
+      playView.style.display = "block";
+      
+      // Reset cards & answers
+      hasAnswered = false;
+      feedbackEl.textContent = "";
+      
+      const cards = document.querySelectorAll("#statements-container .card");
+      cards.forEach((c, index) => {
+        c.className = "card";
+        c.onclick = () => submitAnswer(c, statements[index].isLie);
+      });
+
+      // Start timer
+      startTime = Date.now();
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        if (!hasAnswered) {
+          elapsed = (Date.now() - startTime) / 1000;
+          timerEl.textContent = elapsed.toFixed(2);
+        }
+      }, 10);
+    }
+
+    function submitAnswer(selectedCard, isLie) {
+      if (hasAnswered) return;
+      hasAnswered = true;
+      clearInterval(timerInterval);
+
+      const responseTime = elapsed.toFixed(2);
+      const allCards = document.querySelectorAll("#statements-container .card");
+      allCards.forEach(c => c.classList.add("disabled"));
+
+      if (isLie) {
+        selectedCard.classList.add("correct");
+        feedbackEl.textContent = `🎯 Correct! Answered in ${responseTime}s!`;
+        feedbackEl.style.color = "var(--correct)";
+      } else {
+        selectedCard.classList.add("wrong");
+        feedbackEl.textContent = `❌ Incorrect statement chosen! Time: ${responseTime}s.`;
+        feedbackEl.style.color = "var(--wrong)";
+      }
+
+      // Update player's status in "Who's Here?"
+      const playerObj = connectedPlayers.find(p => p.name === joinedPlayer);
+      if (playerObj) {
+        playerObj.status = "answered";
+        playerObj.time = responseTime;
+        playerObj.isCorrect = isLie;
+      }
+
+      // Simulate automated responses for demo players in roster
+      connectedPlayers.forEach(p => {
+        if (p.name !== joinedPlayer) {
+          p.status = "answered";
+          p.time = (Math.random() * 2 + 1.2).toFixed(2);
+          p.isCorrect = Math.random() > 0.3;
+        }
+      });
+
+      updateRosterUI();
+    }
+
+    function resetMultiplayerSession() {
+      clearInterval(timerInterval);
+      connectedPlayers = [
+        { name: "Sarah", status: "ready", time: null, isCorrect: null },
+        { name: "Chris", status: "ready", time: null, isCorrect: null },
+        { name: "Jordan", status: "ready", time: null, isCorrect: null }
+      ];
+      joinView.style.display = "block";
+      waitingView.style.display = "none";
+      playView.style.display = "none";
+      nickInput.value = "";
+      updateRosterUI();
+    }
+
+    // Initial load
+    updateRosterUI();
   </script>
 </body>
 </html>
