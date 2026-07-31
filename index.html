@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>2 Truths & 1 Lie — Live Multiplayer</title>
+  <title>2 Truths & 1 Lie — Real-Time Multiplayer</title>
+  <script src="/socket.io/socket.io.js"></script>
   <style>
     :root {
       --bg: #0f172a;
@@ -23,21 +24,17 @@
 
     header { text-align: center; margin-bottom: 20px; }
     header h1 { font-size: 2rem; margin-bottom: 6px; }
-    header p { color: var(--muted); font-size: 0.95rem; }
 
-    .split-container {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 20px;
-      max-width: 1200px;
+    .view-switcher {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .container {
+      max-width: 600px;
       margin: 0 auto;
-    }
-
-    @media (max-width: 850px) {
-      .split-container { grid-template-columns: 1fr; }
-    }
-
-    .panel {
       background: var(--card-bg);
       border-radius: 16px;
       padding: 24px;
@@ -45,350 +42,208 @@
       box-shadow: 0 10px 25px rgba(0,0,0,0.3);
     }
 
-    .panel-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding-bottom: 12px;
-      margin-bottom: 16px;
-      border-bottom: 1px solid rgba(255,255,255,0.1);
-    }
-
-    .badge {
-      padding: 4px 10px;
-      border-radius: 20px;
-      font-size: 0.8rem;
-      font-weight: bold;
-      text-transform: uppercase;
-    }
-
-    .badge-public { background: rgba(99, 102, 241, 0.2); color: #a5b4fc; }
-    .badge-roster { background: rgba(245, 158, 11, 0.2); color: var(--gold); }
-
-    /* Form Inputs & Buttons */
-    .form-group {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      margin-top: 10px;
-    }
-
+    .form-group { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+    
     input[type="text"] {
-      padding: 12px;
-      border-radius: 8px;
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      background: rgba(0, 0, 0, 0.2);
-      color: var(--text);
-      font-size: 1rem;
+      padding: 12px; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(0,0,0,0.2); color: var(--text); font-size: 1rem; width: 100%;
     }
 
     button {
-      background-color: var(--accent);
-      color: white;
-      border: none;
-      padding: 12px 20px;
-      border-radius: 8px;
-      font-size: 1rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background-color 0.2s;
+      background-color: var(--accent); color: white; border: none;
+      padding: 12px 20px; border-radius: 8px; font-size: 1rem;
+      font-weight: 600; cursor: pointer; transition: background-color 0.2s;
     }
 
     button:hover { background-color: var(--accent-hover); }
     button.btn-secondary { background-color: var(--secondary); }
 
-    /* Phone / Screen Cards */
     .card {
       background: rgba(255, 255, 255, 0.04);
       border: 1px solid rgba(255, 255, 255, 0.1);
-      padding: 14px;
-      border-radius: 8px;
-      margin-bottom: 10px;
-      cursor: pointer;
-      transition: all 0.2s;
+      padding: 14px; border-radius: 8px; margin-bottom: 10px;
+      cursor: pointer; transition: all 0.2s;
     }
 
-    .card:hover:not(.disabled) {
-      background: rgba(255, 255, 255, 0.1);
-      border-color: var(--accent);
-    }
-
+    .card:hover:not(.disabled) { background: rgba(255, 255, 255, 0.1); border-color: var(--accent); }
     .card.disabled { cursor: default; }
     .card.correct { border-color: var(--correct); background: rgba(34, 197, 94, 0.15); color: #86efac; }
     .card.wrong { border-color: var(--wrong); background: rgba(239, 68, 68, 0.15); color: #fca5a5; }
 
-    /* "Who's Here?" Roster Cards */
     .roster-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
-      gap: 12px;
-      margin-top: 15px;
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+      gap: 12px; margin-top: 15px; min-height: 80px;
     }
 
     .player-chip {
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      padding: 10px;
-      border-radius: 10px;
-      text-align: center;
-      font-weight: bold;
+      background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 10px; border-radius: 10px; text-align: center; font-weight: bold; position: relative;
     }
 
     .player-chip .status-indicator {
-      display: inline-block;
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      margin-right: 6px;
-      background: var(--muted);
+      display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+      margin-right: 6px; background: var(--muted);
     }
 
     .player-chip.ready .status-indicator { background: var(--correct); }
     .player-chip.answered .status-indicator { background: var(--gold); }
 
+    .remove-btn {
+      position: absolute; top: 4px; right: 6px; background: transparent;
+      color: var(--muted); border: none; font-size: 0.85rem; cursor: pointer;
+    }
+
     .pin-display {
-      font-size: 2rem;
-      font-family: monospace;
-      letter-spacing: 4px;
-      color: var(--gold);
-      background: rgba(0,0,0,0.3);
-      padding: 8px 16px;
-      border-radius: 8px;
-      display: inline-block;
-      margin: 10px 0;
+      font-size: 2rem; font-family: monospace; letter-spacing: 4px; color: var(--gold);
+      background: rgba(0,0,0,0.3); padding: 8px 16px; border-radius: 8px; display: inline-block; margin: 10px 0;
     }
   </style>
 </head>
 <body>
 
   <header>
-    <h1>2 Truths & 1 Lie — Live Multiplayer</h1>
-    <p>Join with players on phone or desktop and track real-time attendance in "Who's Here?"</p>
+    <h1>2 Truths & 1 Lie — Live Room</h1>
+    <div class="view-switcher">
+      <button onclick="switchView('player')" id="tab-player" class="btn-secondary">📱 Player View</button>
+      <button onclick="switchView('admin')" id="tab-admin" class="btn-secondary">👑 Admin / Host View</button>
+    </div>
   </header>
 
-  <div class="split-container">
+  <!-- PLAYER ACCESS PANEL -->
+  <div id="player-panel" class="container">
+    <h2>📱 Player Access</h2>
     
-    <!-- LEFT PANEL: PLAYER CONTROLLER -->
-    <div class="panel">
-      <div class="panel-header">
-        <h2>📱 Public Access (Player Screen)</h2>
-        <span class="badge badge-public">Player Mode</span>
-      </div>
-
-      <!-- JOIN LOBBY VIEW -->
-      <div id="join-view">
-        <p style="margin-bottom: 10px;">Join an active game session:</p>
-        <div class="form-group">
-          <input type="text" id="game-pin-input" placeholder="Enter Game PIN (e.g. 8492)" value="8492">
-          <input type="text" id="player-nickname" placeholder="Enter Nickname">
-          <button onclick="joinLobby()">Join Multiplayer Room</button>
-        </div>
-      </div>
-
-      <!-- WAITING ROOM VIEW -->
-      <div id="waiting-view" style="display: none; text-align: center; padding: 20px 0;">
-        <h3 style="color: var(--gold);"> You're in!</h3>
-        <p style="color: var(--muted); margin-top: 8px;">Waiting for host to start Level 1...</p>
-      </div>
-
-      <!-- GAMEPLAY VIEW -->
-      <div id="play-view" style="display: none;">
-        <div style="display: flex; justify-content: space-between; margin-bottom: 12px; font-weight: bold;">
-          <span>Player: <strong id="active-player-name" style="color:var(--accent);"></strong></span>
-          <span style="color: var(--gold);">⏱️ <span id="timer">0.00</span>s</span>
-        </div>
-        <p style="margin-bottom: 12px; color: var(--muted); font-size: 0.9rem;">Level 1: Tap the statement you believe is a LIE!</p>
-
-        <div id="statements-container">
-          <div class="card" onclick="submitAnswer(this, false)">Bananas are berries, but strawberries are not.</div>
-          <div class="card" onclick="submitAnswer(this, false)">Humans share 50% of their DNA with bananas.</div>
-          <div class="card" onclick="submitAnswer(this, false)">Goldfish have a memory span of only 3 seconds.</div>
-        </div>
-        <div id="feedback" style="margin-top: 12px; text-align: center; font-weight: bold;"></div>
+    <div id="p-join-view">
+      <div class="form-group">
+        <input type="text" id="p-pin" placeholder="Enter Game PIN (e.g. 8492)" value="8492">
+        <input type="text" id="p-name" placeholder="Enter Your Nickname">
+        <button onclick="joinGame()">Join Game Room</button>
       </div>
     </div>
 
-    <!-- RIGHT PANEL: WHO'S HERE? (ROSTER) -->
-    <div class="panel">
-      <div class="panel-header">
-        <h2>👀 Who's Here?</h2>
-        <span class="badge badge-roster">Live Roster</span>
-      </div>
-
-      <div style="text-align: center; margin-bottom: 15px;">
-        <p style="color: var(--muted); font-size: 0.85rem; text-transform: uppercase;">Lobby Game PIN</p>
-        <div class="pin-display">8492</div>
-        <p style="color: var(--muted); font-size: 0.9rem;">Total Connected Players: <strong id="player-count">3</strong></p>
-      </div>
-
-      <div class="actions" style="margin-bottom: 15px; text-align: center;">
-        <button onclick="startMultiplayerRound()" id="start-round-btn">🚀 Start Level 1 For Everyone</button>
-        <button class="btn-secondary" onclick="resetMultiplayerSession()" style="font-size: 0.85rem;">Reset Session</button>
-      </div>
-
-      <h4 style="margin-top: 15px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 12px;">Active Room Members</h4>
-      <div class="roster-grid" id="roster-grid">
-        <!-- Default sample connected players -->
-        <div class="player-chip ready" id="chip-Sarah"><span class="status-indicator"></span>Sarah</div>
-        <div class="player-chip ready" id="chip-Chris"><span class="status-indicator"></span>Chris</div>
-        <div class="player-chip ready" id="chip-Jordan"><span class="status-indicator"></span>Jordan</div>
-      </div>
+    <div id="p-waiting-view" style="display:none; text-align:center; padding:20px 0;">
+      <h3 style="color:var(--gold);">🎉 You are connected!</h3>
+      <p style="color:var(--muted); margin-top:8px;">Look at the Host Screen. Waiting for round to start...</p>
     </div>
 
+    <div id="p-game-view" style="display:none;">
+      <p style="margin-bottom:12px; color:var(--muted);">Select the statement you believe is a LIE:</p>
+      <div id="statements-list"></div>
+      <div id="p-feedback" style="margin-top:12px; text-align:center; font-weight:bold;"></div>
+    </div>
+  </div>
+
+  <!-- ADMIN ACCESS PANEL -->
+  <div id="admin-panel" class="container" style="display:none;">
+    <h2>👑 Host Dashboard — "Who's Here?"</h2>
+    <div style="text-align: center; margin: 10px 0;">
+      <p style="color: var(--muted); font-size: 0.85rem;">GAME PIN</p>
+      <div class="pin-display">8492</div>
+      <p>Players Connected: <strong id="admin-player-count">0</strong></p>
+    </div>
+
+    <div style="text-align:center; margin: 15px 0;">
+      <button onclick="hostStartRound()">🚀 Start Round For Everyone</button>
+      <button class="btn-secondary" onclick="hostResetSession()">Reset Session</button>
+    </div>
+
+    <h3>Live Player Roster</h3>
+    <div class="roster-grid" id="admin-roster"></div>
   </div>
 
   <script>
-    const statements = [
-      { text: "Bananas are berries, but strawberries are not.", isLie: false },
-      { text: "Humans share 50% of their DNA with bananas.", isLie: false },
-      { text: "Goldfish have a memory span of only 3 seconds.", isLie: true }
-    ];
+    const socket = io();
+    let isJoined = false;
 
-    let joinedPlayer = "";
-    let connectedPlayers = [
-      { name: "Sarah", status: "ready", time: null, isCorrect: null },
-      { name: "Chris", status: "ready", time: null, isCorrect: null },
-      { name: "Jordan", status: "ready", time: null, isCorrect: null }
-    ];
+    function switchView(view) {
+      document.getElementById('player-panel').style.display = view === 'player' ? 'block' : 'none';
+      document.getElementById('admin-panel').style.display = view === 'admin' ? 'block' : 'none';
+    }
 
-    let timerInterval;
-    let startTime;
-    let elapsed = 0;
-    let hasAnswered = false;
+    // Player Actions
+    function joinGame() {
+      const name = document.getElementById('p-name').value.trim();
+      const pin = document.getElementById('p-pin').value.trim();
+      if (!name || !pin) return alert('Fill in name and PIN!');
+      socket.emit('joinRoom', { name, pin });
+    }
 
-    // DOM Elements
-    const joinView = document.getElementById("join-view");
-    const waitingView = document.getElementById("waiting-view");
-    const playView = document.getElementById("play-view");
-    const nickInput = document.getElementById("player-nickname");
-    const activePlayerName = document.getElementById("active-player-name");
-    const rosterGrid = document.getElementById("roster-grid");
-    const playerCountEl = document.getElementById("player-count");
-    const feedbackEl = document.getElementById("feedback");
-    const timerEl = document.getElementById("timer");
+    socket.on('joinedSuccess', ({ name }) => {
+      isJoined = true;
+      document.getElementById('p-join-view').style.display = 'none';
+      document.getElementById('p-waiting-view').style.display = 'block';
+    });
 
-    function updateRosterUI() {
-      rosterGrid.innerHTML = "";
-      connectedPlayers.forEach(p => {
-        const chip = document.createElement("div");
+    socket.on('errorMsg', (msg) => alert(msg));
+
+    socket.on('roundStarted', ({ statements }) => {
+      if (!isJoined) return;
+      document.getElementById('p-waiting-view').style.display = 'none';
+      document.getElementById('p-game-view').style.display = 'block';
+      document.getElementById('p-feedback').textContent = '';
+
+      const list = document.getElementById('statements-list');
+      list.innerHTML = '';
+      statements.forEach((item, index) => {
+        const div = document.createElement('div');
+        div.className = 'card';
+        div.textContent = item.text;
+        div.onclick = () => {
+          socket.emit('submitAnswer', index);
+          const cards = list.querySelectorAll('.card');
+          cards.forEach(c => c.classList.add('disabled'));
+        };
+        list.appendChild(div);
+      });
+    });
+
+    socket.on('answerFeedback', ({ isCorrect, time }) => {
+      const feedback = document.getElementById('p-feedback');
+      if (isCorrect) {
+        feedback.textContent = `🎯 Correct! Time: ${time}s`;
+        feedback.style.color = 'var(--correct)';
+      } else {
+        feedback.textContent = `❌ Wrong statement! Time: ${time}s`;
+        feedback.style.color = 'var(--wrong)';
+      }
+    });
+
+    // Admin Actions
+    function hostStartRound() { socket.emit('startRound'); }
+    function hostResetSession() { socket.emit('resetSession'); }
+    function removePlayer(socketId) { socket.emit('removePlayer', socketId); }
+
+    // Synchronize State for Host "Who's Here?"
+    socket.on('stateUpdate', (state) => {
+      const roster = document.getElementById('admin-roster');
+      const count = document.getElementById('admin-player-count');
+      roster.innerHTML = '';
+
+      const playerIds = Object.keys(state.players);
+      count.textContent = playerIds.length;
+
+      playerIds.forEach(id => {
+        const p = state.players[id];
+        const chip = document.createElement('div');
         chip.className = `player-chip ${p.status}`;
         
-        let subText = "";
-        if (p.status === "answered") {
-          subText = `<br><small style="font-size: 0.75rem; color:${p.isCorrect ? '#86efac' : '#fca5a5'};">${p.isCorrect ? '🎯 ' : '❌ '}${p.time}s</small>`;
-        }
+        let subText = p.status === 'answered' ? `<br><small style="color:${p.isCorrect?'#86efac':'#fca5a5'}">${p.isCorrect?'🎯 ':'❌ '}${p.time}s</small>` : '';
 
-        chip.innerHTML = `<span class="status-indicator"></span>${p.name}${subText}`;
-        rosterGrid.appendChild(chip);
+        chip.innerHTML = `
+          <button class="remove-btn" onclick="removePlayer('${id}')">✕</button>
+          <span class="status-indicator"></span>${p.name}${subText}
+        `;
+        roster.appendChild(chip);
       });
-      playerCountEl.textContent = connectedPlayers.length;
-    }
+    });
 
-    function joinLobby() {
-      const name = nickInput.value.trim();
-      if (!name) {
-        alert("Please enter a nickname to join!");
-        return;
-      }
-      joinedPlayer = name;
-
-      // Add to roster if not already there
-      if (!connectedPlayers.some(p => p.name.toLowerCase() === name.toLowerCase())) {
-        connectedPlayers.push({ name: joinedPlayer, status: "ready", time: null, isCorrect: null });
-      }
-
-      activePlayerName.textContent = joinedPlayer;
-      joinView.style.display = "none";
-      waitingView.style.display = "block";
-      
-      updateRosterUI();
-    }
-
-    function startMultiplayerRound() {
-      if (connectedPlayers.length === 0) {
-        alert("At least 1 player must join the room first!");
-        return;
-      }
-
-      waitingView.style.display = "none";
-      playView.style.display = "block";
-      
-      // Reset cards & answers
-      hasAnswered = false;
-      feedbackEl.textContent = "";
-      
-      const cards = document.querySelectorAll("#statements-container .card");
-      cards.forEach((c, index) => {
-        c.className = "card";
-        c.onclick = () => submitAnswer(c, statements[index].isLie);
-      });
-
-      // Start timer
-      startTime = Date.now();
-      clearInterval(timerInterval);
-      timerInterval = setInterval(() => {
-        if (!hasAnswered) {
-          elapsed = (Date.now() - startTime) / 1000;
-          timerEl.textContent = elapsed.toFixed(2);
-        }
-      }, 10);
-    }
-
-    function submitAnswer(selectedCard, isLie) {
-      if (hasAnswered) return;
-      hasAnswered = true;
-      clearInterval(timerInterval);
-
-      const responseTime = elapsed.toFixed(2);
-      const allCards = document.querySelectorAll("#statements-container .card");
-      allCards.forEach(c => c.classList.add("disabled"));
-
-      if (isLie) {
-        selectedCard.classList.add("correct");
-        feedbackEl.textContent = `🎯 Correct! Answered in ${responseTime}s!`;
-        feedbackEl.style.color = "var(--correct)";
-      } else {
-        selectedCard.classList.add("wrong");
-        feedbackEl.textContent = `❌ Incorrect statement chosen! Time: ${responseTime}s.`;
-        feedbackEl.style.color = "var(--wrong)";
-      }
-
-      // Update player's status in "Who's Here?"
-      const playerObj = connectedPlayers.find(p => p.name === joinedPlayer);
-      if (playerObj) {
-        playerObj.status = "answered";
-        playerObj.time = responseTime;
-        playerObj.isCorrect = isLie;
-      }
-
-      // Simulate automated responses for demo players in roster
-      connectedPlayers.forEach(p => {
-        if (p.name !== joinedPlayer) {
-          p.status = "answered";
-          p.time = (Math.random() * 2 + 1.2).toFixed(2);
-          p.isCorrect = Math.random() > 0.3;
-        }
-      });
-
-      updateRosterUI();
-    }
-
-    function resetMultiplayerSession() {
-      clearInterval(timerInterval);
-      connectedPlayers = [
-        { name: "Sarah", status: "ready", time: null, isCorrect: null },
-        { name: "Chris", status: "ready", time: null, isCorrect: null },
-        { name: "Jordan", status: "ready", time: null, isCorrect: null }
-      ];
-      joinView.style.display = "block";
-      waitingView.style.display = "none";
-      playView.style.display = "none";
-      nickInput.value = "";
-      updateRosterUI();
-    }
-
-    // Initial load
-    updateRosterUI();
+    socket.on('sessionReset', () => {
+      isJoined = false;
+      document.getElementById('p-join-view').style.display = 'block';
+      document.getElementById('p-waiting-view').style.display = 'none';
+      document.getElementById('p-game-view').style.display = 'none';
+    });
   </script>
 </body>
 </html>
